@@ -1,0 +1,1 @@
+dashboard-preview.png is a static, PC-rendered preview of the layout. The Xbox 360 XEX draws the same rows and tiles with the xsdk text renderer; colors and font rasterization differ slightly on-device. Regenerate with `python3 render_preview.py` (requires Pillow).
