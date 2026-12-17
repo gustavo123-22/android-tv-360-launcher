@@ -3,11 +3,17 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifdef TVHOME360_HOST_TEST
+/* Host regression test supplies only the two drawing callbacks used below. */
+void xsdk_text_draw(int32_t x, int32_t y, uint32_t scale, uint32_t argb, const char *utf8);
+void xsdk_gpu_set_target(uint32_t width, uint32_t height);
+#else
 #include "xsdk/gpu.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
 #include "xsdk/present.h"
 #include "xsdk/text.h"
+#endif
 
 #define SCREEN_WIDTH 1280
 #define SCREEN_HEIGHT 720
@@ -21,8 +27,6 @@
 #define RED 0xFFE50914
 #define BLUE 0xFF1688E8
 
-/* XSDK's built-in 10x20 font includes U+2588 FULL BLOCK. */
-static char block_line[MAX_COLUMNS * BLOCK_BYTES + 1];
 static char status_line[128] = "D-PAD: navegar   A: selecionar   B: sair";
 
 static const char *const item_names[] = {
@@ -39,30 +43,20 @@ typedef struct {
 } Tile;
 
 static const Tile app_tiles[] = {
-    {29, 7, 19, 5}, {49, 8, 13, 4}, {63, 8, 13, 4},
-    {77, 8, 13, 4}, {91, 8, 13, 4}, {105, 8, 13, 4}
+    {29, 6, 19, 5}, {49, 7, 13, 4}, {63, 7, 13, 4},
+    {77, 7, 13, 4}, {91, 7, 13, 4}, {105, 7, 13, 4}
 };
 static const Tile watch_tiles[] = {
-    {29, 14, 27, 7}, {58, 14, 27, 7}, {87, 14, 27, 7}, {116, 14, 12, 7}
+    {29, 14, 20, 7}, {51, 14, 20, 7}, {73, 14, 20, 7}, {95, 14, 20, 7}
 };
 static const Tile recommended_tiles[] = {
-    {29, 24, 27, 9}, {58, 24, 27, 9}, {87, 24, 27, 9}, {116, 24, 12, 9}
+    {29, 24, 20, 9}, {51, 24, 20, 9}, {73, 24, 20, 9}, {95, 24, 20, 9}
 };
 static const int row_counts[] = {6, 4, 4};
 
 static const uint32_t app_colors[] = {
     0xFFF6F4F2, 0xFFE50914, 0xFFECEFF1, 0xFF22252B, 0xFF0878C9, 0xFF18232B
 };
-
-static void make_block_line(void)
-{
-    for (int i = 0; i < MAX_COLUMNS; i++) {
-        block_line[i * BLOCK_BYTES + 0] = (char)0xE2;
-        block_line[i * BLOCK_BYTES + 1] = (char)0x96;
-        block_line[i * BLOCK_BYTES + 2] = (char)0x88;
-    }
-    block_line[MAX_COLUMNS * BLOCK_BYTES] = '\0';
-}
 
 static void fill_cells(int x, int y, int columns, int rows, uint32_t color)
 {
@@ -74,10 +68,18 @@ static void fill_cells(int x, int y, int columns, int rows, uint32_t color)
         columns = MAX_COLUMNS - x;
     if (rows > SCREEN_HEIGHT / CELL_HEIGHT - y)
         rows = SCREEN_HEIGHT / CELL_HEIGHT - y;
-    block_line[columns * BLOCK_BYTES] = '\0';
+
+    /* Keep this exact-width line local: card widths vary, and a shared shortened string
+       otherwise keeps an old NUL in it and collapses later fills to narrow stripes. */
+    char line[MAX_COLUMNS * BLOCK_BYTES + 1];
+    for (int i = 0; i < columns; i++) {
+        line[i * BLOCK_BYTES + 0] = (char)0xE2;
+        line[i * BLOCK_BYTES + 1] = (char)0x96;
+        line[i * BLOCK_BYTES + 2] = (char)0x88;
+    }
+    line[columns * BLOCK_BYTES] = '\0';
     for (int row = 0; row < rows; row++)
-        xsdk_text_draw(x * CELL_WIDTH, (y + row) * CELL_HEIGHT, 1, color, block_line);
-    block_line[MAX_COLUMNS * BLOCK_BYTES] = '\0';
+        xsdk_text_draw(x * CELL_WIDTH, (y + row) * CELL_HEIGHT, 1, color, line);
 }
 
 static void outline_cells(Tile tile, uint32_t color)
@@ -132,12 +134,12 @@ static void draw_app_tiles(void)
         const Tile tile = app_tiles[i];
         fill_cells(tile.x, tile.y, tile.w, tile.h, app_colors[i]);
     }
-    draw_text(32, 9, RED, "NETFLIX");
-    draw_text(50, 9, WHITE, "YouTube");
-    draw_text(66, 9, 0xFF232323, "NBC");
-    draw_text(79, 9, WHITE, "ZATTOO");
-    draw_text(95, 9, WHITE, "NBA");
-    draw_text(106, 9, WHITE, "myCANAL");
+    draw_text(32, 8, RED, "NETFLIX");
+    draw_text(50, 8, WHITE, "YouTube");
+    draw_text(66, 8, 0xFF232323, "NBC");
+    draw_text(79, 8, WHITE, "ZATTOO");
+    draw_text(95, 8, WHITE, "NBA");
+    draw_text(106, 8, WHITE, "myCANAL");
 }
 
 static void draw_watch_cards(void)
@@ -222,6 +224,7 @@ static void draw_dashboard(int width, int height, int focus_row, int focus_colum
     draw_text(29, 34, 0xFF8FA0AA, status_line);
 }
 
+#ifndef TVHOME360_HOST_TEST
 static bool handle_input(uint16_t pressed, int *focus_row, int *focus_column)
 {
     if (pressed & (INPUT_GAMEPAD_BACK | INPUT_GAMEPAD_B))
@@ -296,7 +299,6 @@ static void run_dashboard(int width, int height)
 
 int main(void)
 {
-    make_block_line();
     xsdk_log_write("TVHome360: Android TV-inspired home screen; D-pad navigates, A selects, B exits.");
 
     NTSTATUS status = xsdk_gpu_open();
@@ -343,3 +345,4 @@ cleanup:
     xsdk_log_write("TVHome360: returned to dashboard");
     return exit_status;
 }
+#endif
