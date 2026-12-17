@@ -1,1 +1,1 @@
-Executáveis experimentais para Xbox 360 modificado. Não foram testados em console físico. Consulte o README na raiz antes de usar.
+Executaveis experimentais para Xbox 360 modificado (RGH/JTAG). A versao anterior foi executada em console e exibiu cartoes como faixas estreitas; a causa foi corrigida e os testes locais passaram. Esta versao corrigida ainda nao foi testada em console fisico. Um build de teste anterior desligou o console; este pacote nao e validado para estabilidade. Consulte o README na raiz antes de usar.
