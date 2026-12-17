@@ -25,7 +25,7 @@ O projeto usa o [xsdk](https://github.com/xenosworks/xsdk), um SDK aberto para t
 Depois de instalar o SDK em `~/xsdk`, o GCC em `~/xsdk-gcc` e construir o SDK (`make -j$(nproc)` dentro de `~/xsdk`):
 
 ```sh
-./build-local.sh
+bash build-local.sh
 ```
 
 Ou indique caminhos customizados:
@@ -33,7 +33,7 @@ Ou indique caminhos customizados:
 ```sh
 XSDK_ROOT=/caminho/para/xsdk \
 XSDK_TOOLCHAIN=/caminho/para/xsdk-gcc \
-./build-local.sh
+bash build-local.sh
 ```
 
 Os resultados são copiados para `dist/TVHome360.xex` e `dist/default.xex`. O código usa o renderer de texto e o modo de apresentação 720p do xsdk, sem dependência de shaders próprios do projeto. O SDK documenta `XSDK_DISPLAY_720P` como 1280×720, com letterbox quando a saída é 4:3; a resolução efetiva depende do modo de vídeo do console.
