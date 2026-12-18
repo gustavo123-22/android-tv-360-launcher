@@ -1,46 +1,46 @@
 # TV Home 360
 
-Um protótipo de launcher em tela cheia para Xbox 360, com visual inspirado na referência de Android TV enviada. A interface foi feita para **1280×720 (720p)** e navega por apps e cartões com o controle.
+Launcher homebrew para Xbox 360, em **1280×720 (720p)**, redesenhado para acompanhar a referência de Android TV: busca no topo, sidebar e três faixas de conteúdo com tiles e cartões largos. Os cartões usam arte gráfica original em gradientes e títulos; a prévia é uma simulação de software, não uma captura do console.
 
-> **Não é o sistema operacional Android TV nem reproduz streaming.** Netflix, YouTube, NBC, Zattoo, NBA e myCANAL aparecem como tiles demonstrativos. O botão A apenas seleciona o item; não inicia esses serviços.
+## Baixar e testar
 
-## Arquivos para teste
+- `dist/TVHome360.xex` — launcher.
+- `dist/default.xex` — cópia do mesmo XEX com nome alternativo.
+- `dist/apps.cfg` — configuração de caminhos dos aplicativos.
+- `assets/dashboard-preview.png` — prévia 1280×720 gerada a partir do renderer do projeto.
 
-- `dist/TVHome360.xex` — título homebrew experimental para Xbox 360.
-- `dist/default.xex` — cópia idêntica com nome convencional para dashboards.
-- `assets/dashboard-preview.png` — simulação em PC das chamadas de desenho do código e da fonte bitmap do xsdk.
+Coloque o XEX e `apps.cfg` na mesma pasta do console. Edite `apps.cfg` e informe o caminho de cada aplicativo **XEX compatível já instalado**. Exemplo:
 
-A versão anterior foi executada em um Xbox 360 e apresentou os cartões como faixas estreitas. A causa foi corrigida: um terminador NUL permanecia em um buffer compartilhado e truncava os preenchimentos seguintes. Também foram reposicionados e dimensionados os cartões para manter quatro itens completos com margem lateral.
-
-A correção passou por teste nativo de regressão em cinco frames, incluindo preenchimentos consecutivos de larguras diferentes, todas as posições de foco e limites do texto; o XEX foi reconstruído. **Esta versão corrigida ainda não foi testada em um Xbox 360 físico.** Um build de teste anterior desligou o console; considere este homebrew experimental, não validado para estabilidade. Foi feito para console modificado que aceite homebrew (RGH/JTAG), não para console retail bloqueado.
-
-## Controles
-
-- Direcional: mover o foco entre apps e cartões.
-- A: selecionar e atualizar a mensagem de demonstração.
-- B ou Back: encerrar o título e voltar ao dashboard.
-
-## Prévia e teste local
-
-A prévia é gerada a partir das chamadas de desenho do próprio `main.c` exercitadas pelo teste nativo `tests/host_render.c`, usando a fonte bitmap `text_font.h` do xsdk. Ela permite verificar o layout e a regressão do buffer, mas não reproduz a GPU nem a saída de vídeo física do Xbox 360.
-
-Com Python, Pillow, um compilador C (`cc`) e o xsdk instalado:
-
-```sh
-XSDK_ROOT=~/xsdk python3 assets/render_preview.py
+```ini
+NETFLIX=hdd:\Apps\Netflix\default.xex
+YOUTUBE=usb:\Apps\YouTube\default.xex
+NBC=
+ZATTOO=
+NBA=
+MYCANAL=
 ```
 
-## Recompilar
+As chaves aceitas são `NETFLIX`, `YOUTUBE`, `NBC`, `ZATTOO`, `NBA` e `MYCANAL`. Use os caminhos que existem no seu console (`hdd:`, `usb:`, `game:` ou um caminho relativo), sem aspas. Linhas vazias e comentários começando com `#` são ignorados. Se o caminho não estiver configurado ou o arquivo não existir, o launcher mostra uma mensagem em vez de tentar iniciar o item.
 
-O projeto usa o [xsdk](https://github.com/xenosworks/xsdk), um SDK aberto para títulos XEX do Xbox 360. Consulte o [guia de instalação](https://github.com/xenosworks/xsdk/blob/main/docs/GETTING_STARTED.md) para os pré-requisitos Linux e a construção do toolchain `powerpc-xsdk-elf`.
+**Os aplicativos de streaming não vêm incluídos.** Os nomes e cores são tiles do launcher; ele não instala nem fornece clientes, contas, conteúdo ou serviços Netflix/YouTube/etc. Só é possível iniciar um XEX existente no console e compatível com o ambiente do usuário.
 
-Depois de instalar o SDK em `~/xsdk`, o GCC em `~/xsdk-gcc` e construir o SDK (`make -j$(nproc)` dentro de `~/xsdk`):
+## Controles e retorno
+
+- Direcional: navegar pelas faixas e tiles.
+- A: iniciar o XEX configurado para um dos seis tiles de apps. Os cartões “Watch Next” e “Recommended” são ilustrativos.
+- B ou Back: encerrar o launcher e voltar ao dashboard do Xbox.
+
+Ao iniciar um app, o launcher envia os dados `TVHome360LaunchData` definidos em [`include/tvhome360_launch.h`](include/tvhome360_launch.h), incluindo o caminho deste launcher. Um aplicativo homebrew que implemente esse contrato pode ler os dados por `xsdk_launch_data()`, reconhecer a assinatura `TVH36001` e chamar `xsdk_launch(return_path, NULL, 0)` quando o usuário pedir para voltar. **O aplicativo aberto precisa implementar esse retorno**: o launcher não fica rodando em segundo plano e não pode obrigar um app de terceiros a voltar. Se o XEX não reconhecer os dados de handoff, ao sair dele o console pode retornar ao dashboard; nesse caso, abra o launcher novamente por lá.
+
+## Build e testes
+
+A prévia executa o desenho real de `main.c` em um harness nativo e renderiza as chamadas com a fonte bitmap do xsdk. Regere e execute os testes com:
 
 ```sh
-bash build-local.sh
+XSDK_ROOT=/caminho/para/xsdk python3 assets/render_preview.py
 ```
 
-Ou indique caminhos customizados:
+O build para Xbox 360 usa o [xsdk](https://github.com/xenosworks/xsdk) e o toolchain `powerpc-xsdk-elf`:
 
 ```sh
 XSDK_ROOT=/caminho/para/xsdk \
@@ -48,14 +48,16 @@ XSDK_TOOLCHAIN=/caminho/para/xsdk-gcc \
 bash build-local.sh
 ```
 
-Os resultados são copiados para `dist/TVHome360.xex` e `dist/default.xex`. O código usa o renderer de texto e o modo de apresentação 720p do xsdk, sem dependência de shaders próprios do projeto. O SDK documenta `XSDK_DISPLAY_720P` como 1280×720, com letterbox quando a saída é 4:3; a resolução efetiva depende do modo de vídeo do console.
+Os testes nativos cobrem preenchimentos de larguras variadas, todos os pontos de foco, cinco frames, clipping das bordas, parsing de `apps.cfg` e os dados de retorno. A build atual gerou dois XEX estruturalmente reconhecidos como executáveis Xbox 360; isso não substitui teste no console. **A versão atual ainda não foi testada em Xbox 360 físico.** Um XEX de teste anterior do projeto desligou o console do usuário; trate esta build como experimental e não como validada quanto à estabilidade. Destina-se a console modificado que aceite homebrew (como RGH/JTAG), não a console retail bloqueado.
+
+O modo `XSDK_DISPLAY_720P` do SDK pede 1280×720; a resolução efetiva e o comportamento de vídeo dependem da configuração do console e da saída conectada.
 
 ## Referências
 
 - [xsdk — repositório e escopo](https://github.com/xenosworks/xsdk)
 - [xsdk — Getting Started](https://github.com/xenosworks/xsdk/blob/main/docs/GETTING_STARTED.md)
-- [xsdk — Guide (vídeo, apresentação e controle)](https://github.com/xenosworks/xsdk/blob/main/docs/GUIDE.md)
+- [xsdk — Guide (apresentação, caminhos e retorno entre títulos)](https://github.com/xenosworks/xsdk/blob/main/docs/GUIDE.md)
 
 ## Licença
 
-O código deste protótipo está sob MIT (veja `LICENSE`). O SDK xsdk é um projeto separado com sua própria licença e avisos de terceiros.
+O código deste protótipo está sob MIT (veja `LICENSE`). O SDK xsdk é um projeto separado, sujeito à própria licença e avisos de terceiros.
